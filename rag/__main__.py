@@ -63,53 +63,19 @@ def main(argv: list[str] | None = None) -> int:
             print(f'Выбранное разбиение: {comparison["selected"]}.')
             return 0
 
-        from .index import load_selected_index, load_selected_index_with_directory
-        from .pipeline import build_answer_chain, create_chat_model, run_question
+        from .inference import create_runners, print_result
 
-        model = create_chat_model()
-        chain = build_answer_chain(model)
-        agent_runner = None
-        if args.mode == "agent":
-            from .agent import AgentRunner, build_planner_chain
-
-            index, index_dir = load_selected_index_with_directory()
-            agent = AgentRunner(index, index_dir, build_planner_chain(model), chain)
-            agent_runner = agent.run_question
-        else:
-            index = load_selected_index()
-
+        runner = create_runners((args.mode,))[args.mode]
         if args.command == "evaluate":
-            from .evaluate import evaluate
+            from .corpus import read_json
+            from .evaluate import evaluate_questions
 
             output = args.output or config.REPORT_DIR / f"{args.mode}.jsonl"
-            total, errors = evaluate(
-                args.questions, output, index.search_docs, chain, agent_runner=agent_runner
-            )
+            total, errors = evaluate_questions(read_json(args.questions), output, runner, args.mode)
             print(f"Результаты: {output}. Вопросов: {total}. Ошибок: {errors}.")
             return int(errors > 0)
 
-        if agent_runner is None:
-            result = run_question(args.question, index.search_docs, chain)
-        else:
-            result = agent_runner(args.question)
-            print("Маршрут агента")
-            for step in result.steps:
-                name = step["tool"] or step["action"]
-                observation = step["result"]
-                status = observation["status"] if observation else "finish"
-                goal = step["goal"] or ""
-                print(f'- {step["step"]}. {name} [{status}] {goal}'.rstrip())
-            print(f"Остановка: {result.stop_reason}.\n")
-        if result.answer is None:
-            print(f"Ошибка ({result.error}): {result.detail}", file=sys.stderr)
-            return 1
-        print(f"[{result.answer.status}] {result.answer.answer}")
-        if result.sources:
-            print("\nИсточники")
-            for chunk in result.sources:
-                print(f"- {chunk.heading} ({chunk.path}:{chunk.start_line}–{chunk.end_line})")
-                print(f"  {chunk.url}")
-        return 0
+        return print_result(runner(args.question))
     except FileNotFoundError as error:
         if args.command == "compare" and args.summarize is not None:
             print(f"Ошибка чтения сохранённого прогона: {error}.", file=sys.stderr)

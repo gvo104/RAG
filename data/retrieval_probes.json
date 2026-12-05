@@ -1,0 +1,50 @@
+[
+  {
+    "id": "p01",
+    "question": "При каких условиях B-tree поможет найти строки по шаблону LIKE 'foo%' и какой класс операторов нужен для varchar при локали не C?",
+    "evidence": [
+      {
+        "fact": "Шаблон константный и привязан к началу строки.",
+        "url": "https://www.postgresql.org/docs/17/indexes-types.html#INDEXES-TYPES-BTREE",
+        "snippet": "pattern is a constant and is anchored"
+      },
+      {
+        "fact": "Для varchar в локали не C подходит varchar_pattern_ops.",
+        "url": "https://www.postgresql.org/docs/17/indexes-opclass.html#INDEXES-OPCLASS",
+        "snippet": "CREATE INDEX test_index ON test_table (col varchar_pattern_ops);"
+      }
+    ]
+  },
+  {
+    "id": "p02",
+    "question": "Нужны строки, отсортированные по x по возрастанию, а при равном x по y по убыванию. Хватит ли обычного индекса по x и y? Какой индекс создать?",
+    "evidence": [
+      {
+        "fact": "Обычный индекс не даёт смешанный порядок столбцов.",
+        "url": "https://www.postgresql.org/docs/17/indexes-ordering.html#INDEXES-ORDERING",
+        "snippet": "no way to get that ordering from a plain index"
+      },
+      {
+        "fact": "Столбцы B-tree можно задать как (x ASC, y DESC).",
+        "url": "https://www.postgresql.org/docs/17/indexes-ordering.html#INDEXES-ORDERING",
+        "snippet": "index is defined as `(x ASC, y DESC)`"
+      }
+    ]
+  },
+  {
+    "id": "p03",
+    "question": "Когда одна операция в плане запроса запускается несколько раз, что означает время в её строке и как получить суммарное время этой операции?",
+    "evidence": [
+      {
+        "fact": "Фактические время и число строк приведены в среднем на выполнение узла.",
+        "url": "https://www.postgresql.org/docs/17/using-explain.html#USING-EXPLAIN-ANALYZE",
+        "snippet": "rows values shown are averages per-execution"
+      },
+      {
+        "fact": "Для суммарного времени узла нужно умножить значение на loops.",
+        "url": "https://www.postgresql.org/docs/17/using-explain.html#USING-EXPLAIN-ANALYZE",
+        "snippet": "Multiply by the `loops` value to get the total time"
+      }
+    ]
+  }
+]

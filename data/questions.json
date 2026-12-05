@@ -1,0 +1,403 @@
+[
+  {
+    "id": "q01",
+    "type": "direct",
+    "question": "Какой тип индекса PostgreSQL 17 создаёт по умолчанию, если в CREATE INDEX не указать USING?",
+    "expected_facts": [
+      {
+        "id": "q01.f1",
+        "fact": "Без USING команда CREATE INDEX создаёт B-tree.",
+        "sources": [
+          "https://www.postgresql.org/docs/17/indexes-types.html#INDEXES-TYPES"
+        ],
+        "evidence": [
+          {
+            "path": "indexes/index-types.md",
+            "start_line": 8,
+            "end_line": 10
+          }
+        ]
+      }
+    ],
+    "expected_status": "answered",
+    "reference_answer": "Если не указать USING, PostgreSQL создаст B-tree-индекс.",
+    "disqualifying_errors": [
+      "Другой тип индекса назван типом по умолчанию."
+    ]
+  },
+  {
+    "id": "q02",
+    "type": "direct",
+    "question": "Может ли уникальный индекс PostgreSQL хранить несколько NULL и как это изменить?",
+    "expected_facts": [
+      {
+        "id": "q02.f1",
+        "fact": "Уникальный индекс по умолчанию потенциально допускает несколько NULL, поскольку NULL считаются различными.",
+        "sources": [
+          "https://www.postgresql.org/docs/17/indexes-unique.html#INDEXES-UNIQUE"
+        ],
+        "evidence": [
+          {
+            "path": "indexes/unique-indexes.md",
+            "start_line": 14,
+            "end_line": 16
+          }
+        ]
+      },
+      {
+        "id": "q02.f2",
+        "fact": "NULLS NOT DISTINCT заставляет уникальный индекс считать NULL равными.",
+        "sources": [
+          "https://www.postgresql.org/docs/17/indexes-unique.html#INDEXES-UNIQUE"
+        ],
+        "evidence": [
+          {
+            "path": "indexes/unique-indexes.md",
+            "start_line": 15,
+            "end_line": 16
+          }
+        ]
+      }
+    ],
+    "expected_status": "answered",
+    "reference_answer": "Да. По умолчанию уникальный индекс считает значения NULL различными и допускает несколько NULL. Укажи NULLS NOT DISTINCT, чтобы для проверки уникальности они считались равными.",
+    "disqualifying_errors": [
+      "Несколько NULL объявлены нарушением уникальности по умолчанию."
+    ]
+  },
+  {
+    "id": "q03",
+    "type": "direct",
+    "question": "Как создать индекс для запроса WHERE lower(col1) = 'value' на таблице test1?",
+    "expected_facts": [
+      {
+        "id": "q03.f1",
+        "fact": "Подходит CREATE INDEX с выражением lower(col1) для таблицы test1.",
+        "sources": [
+          "https://www.postgresql.org/docs/17/indexes-expressional.html#INDEXES-EXPRESSIONAL"
+        ],
+        "evidence": [
+          {
+            "path": "indexes/indexes-on-expressions.md",
+            "start_line": 15,
+            "end_line": 18
+          }
+        ]
+      }
+    ],
+    "expected_status": "answered",
+    "reference_answer": "Создай индекс на выражении lower(col1) командой CREATE INDEX test1_lower_col1_idx ON test1 (lower(col1));",
+    "disqualifying_errors": [
+      "Предложен индекс только по col1 без выражения lower(col1)."
+    ]
+  },
+  {
+    "id": "q04",
+    "type": "paraphrased",
+    "question": "Когда движок может вернуть результат прямо из индексных записей и обойтись без чтения страниц таблицы?",
+    "expected_facts": [
+      {
+        "id": "q04.f1",
+        "fact": "Тип индекса должен поддерживать index-only scan.",
+        "sources": [
+          "https://www.postgresql.org/docs/17/indexes-index-only-scans.html#INDEXES-INDEX-ONLY-SCANS"
+        ],
+        "evidence": [
+          {
+            "path": "indexes/index-only-scans.md",
+            "start_line": 21,
+            "end_line": 24
+          }
+        ]
+      },
+      {
+        "id": "q04.f2",
+        "fact": "Все данные, которые нужны запросу, должны быть доступны из индекса.",
+        "sources": [
+          "https://www.postgresql.org/docs/17/indexes-index-only-scans.html#INDEXES-INDEX-ONLY-SCANS"
+        ],
+        "evidence": [
+          {
+            "path": "indexes/index-only-scans.md",
+            "start_line": 27,
+            "end_line": 28
+          }
+        ]
+      },
+      {
+        "id": "q04.f3",
+        "fact": "Доступ к странице таблицы можно пропустить, если её бит all-visible в карте видимости установлен.",
+        "sources": [
+          "https://www.postgresql.org/docs/17/indexes-index-only-scans.html#INDEXES-INDEX-ONLY-SCANS"
+        ],
+        "evidence": [
+          {
+            "path": "indexes/index-only-scans.md",
+            "start_line": 53,
+            "end_line": 56
+          }
+        ]
+      }
+    ],
+    "expected_status": "answered",
+    "reference_answer": "Нужен тип индекса, поддерживающий index-only scan, и все значения, требуемые запросом, должны быть доступны из индекса. Для конкретной страницы таблицы чтение можно пропустить, если в карте видимости установлен её бит all-visible. Иначе для проверки видимости придётся прочитать запись таблицы.",
+    "disqualifying_errors": [
+      "Утверждается, что покрывающий индекс гарантирует отсутствие чтений таблицы независимо от карты видимости."
+    ]
+  },
+  {
+    "id": "q05",
+    "type": "paraphrased",
+    "question": "Есть индекс B-tree по столбцам (a, b, c). При a = 5, b >= 42 и c < 77 какие условия сократят диапазон прохода по индексу и что произойдёт с оставшимся условием?",
+    "expected_facts": [
+      {
+        "id": "q05.f1",
+        "fact": "Равенство по a и неравенство по b сужают диапазон прохода.",
+        "sources": [
+          "https://www.postgresql.org/docs/17/indexes-multicolumn.html#INDEXES-MULTICOLUMN"
+        ],
+        "evidence": [
+          {
+            "path": "indexes/multicolumn-indexes.md",
+            "start_line": 39,
+            "end_line": 41
+          }
+        ]
+      },
+      {
+        "id": "q05.f2",
+        "fact": "Условие c < 77 проверяется в индексе, но не сужает диапазон прохода.",
+        "sources": [
+          "https://www.postgresql.org/docs/17/indexes-multicolumn.html#INDEXES-MULTICOLUMN"
+        ],
+        "evidence": [
+          {
+            "path": "indexes/multicolumn-indexes.md",
+            "start_line": 40,
+            "end_line": 42
+          }
+        ]
+      }
+    ],
+    "expected_status": "answered",
+    "reference_answer": "Диапазон прохода сужают a = 5 и b >= 42. Проверка c < 77 отбрасывает неподходящие записи прямо в индексе, но диапазон прохода от неё не уменьшается.",
+    "disqualifying_errors": [
+      "Условию по c приписано сужение диапазона либо сказано, что c проверяется только после чтения таблицы."
+    ]
+  },
+  {
+    "id": "q06",
+    "type": "paraphrased",
+    "question": "Индекс включает только строки с x < 10. Может ли планировщик применить его при WHERE x < 5 и почему условие WHERE x < $1 для любого значения параметра отличается?",
+    "expected_facts": [
+      {
+        "id": "q06.f1",
+        "fact": "Частичный индекс применим, если планировщик может вывести его предикат из WHERE. Условие x < 5 влечёт x < 10.",
+        "sources": [
+          "https://www.postgresql.org/docs/17/indexes-partial.html#INDEXES-PARTIAL"
+        ],
+        "evidence": [
+          {
+            "path": "indexes/partial-indexes.md",
+            "start_line": 118,
+            "end_line": 124
+          }
+        ]
+      },
+      {
+        "id": "q06.f2",
+        "fact": "Для неизвестного при планировании параметра условие x < $1 не гарантирует предикат x < 10.",
+        "sources": [
+          "https://www.postgresql.org/docs/17/indexes-partial.html#INDEXES-PARTIAL"
+        ],
+        "evidence": [
+          {
+            "path": "indexes/partial-indexes.md",
+            "start_line": 125,
+            "end_line": 128
+          }
+        ]
+      }
+    ],
+    "expected_status": "answered",
+    "reference_answer": "Да, такой частичный индекс применим, потому что x < 5 влечёт x < 10, и планировщик умеет распознавать такие неравенства. При неизвестном во время планирования $1 условие x < $1 не гарантирует x < 10 для всех значений параметра.",
+    "disqualifying_errors": [
+      "Применимость объявлена гарантией выбора индекса либо утверждается, что неизвестный параметр доказывает предикат для всех значений."
+    ]
+  },
+  {
+    "id": "q07",
+    "type": "multi_source",
+    "question": "Почему подходящий B-tree может ускорить ORDER BY … LIMIT и что в дереве EXPLAIN покажет, что для этого порядка отдельной сортировки нет?",
+    "expected_facts": [
+      {
+        "id": "q07.f1",
+        "fact": "Подходящий B-tree может выдавать строки сразу в порядке ORDER BY.",
+        "sources": [
+          "https://www.postgresql.org/docs/17/indexes-ordering.html#INDEXES-ORDERING"
+        ],
+        "evidence": [
+          {
+            "path": "indexes/indexes-and-order-by.md",
+            "start_line": 5,
+            "end_line": 9
+          }
+        ]
+      },
+      {
+        "id": "q07.f2",
+        "fact": "С подходящим порядком LIMIT позволяет получить первые n строк без обработки остатка ради сортировки.",
+        "sources": [
+          "https://www.postgresql.org/docs/17/indexes-ordering.html#INDEXES-ORDERING"
+        ],
+        "evidence": [
+          {
+            "path": "indexes/indexes-and-order-by.md",
+            "start_line": 16,
+            "end_line": 18
+          }
+        ]
+      },
+      {
+        "id": "q07.f3",
+        "fact": "В ветке, которая обеспечивает требуемый порядок, видно сканирование подходящего индекса без отдельного узла сортировки.",
+        "sources": [
+          "https://www.postgresql.org/docs/17/using-explain.html#USING-EXPLAIN-BASICS"
+        ],
+        "evidence": [
+          {
+            "path": "query-plans/using-explain.md",
+            "start_line": 183,
+            "end_line": 191
+          },
+          {
+            "path": "query-plans/using-explain.md",
+            "start_line": 203,
+            "end_line": 215
+          }
+        ]
+      }
+    ],
+    "expected_status": "answered",
+    "reference_answer": "Подходящий B-tree уже выдаёт строки в порядке ORDER BY, поэтому LIMIT может остановить чтение после первых n строк. В EXPLAIN проверь ветку, которая подаёт строки в Limit: нужный порядок создаёт сканирование подходящего индекса, а отдельных узлов Sort или Incremental Sort в этой ветке нет.",
+    "disqualifying_errors": [
+      "Наличие Limit или Index Scan само по себе считается доказательством отсутствия сортировки."
+    ]
+  },
+  {
+    "id": "q08",
+    "type": "multi_source",
+    "question": "Для фильтров по x и y есть два отдельных индекса. Как PostgreSQL может применить оба при WHERE x = 5 AND y = 6 и какие узлы плана EXPLAIN покажут именно этот способ?",
+    "expected_facts": [
+      {
+        "id": "q08.f1",
+        "fact": "Система может построить две битовые карты совпадений и пересечь их по AND.",
+        "sources": [
+          "https://www.postgresql.org/docs/17/indexes-bitmap-scans.html#INDEXES-BITMAP-SCANS"
+        ],
+        "evidence": [
+          {
+            "path": "indexes/combining-indexes.md",
+            "start_line": 15,
+            "end_line": 21
+          }
+        ]
+      },
+      {
+        "id": "q08.f2",
+        "fact": "В плане Bitmap Heap Scan получает результат BitmapAnd, под которым видны два Bitmap Index Scan.",
+        "sources": [
+          "https://www.postgresql.org/docs/17/using-explain.html#USING-EXPLAIN-BASICS"
+        ],
+        "evidence": [
+          {
+            "path": "query-plans/using-explain.md",
+            "start_line": 231,
+            "end_line": 237
+          }
+        ]
+      }
+    ],
+    "expected_status": "answered",
+    "reference_answer": "PostgreSQL может получить битовую карту из каждого индекса и пересечь карты по AND. В EXPLAIN это видно как Bitmap Heap Scan с дочерним BitmapAnd, под которым находятся два Bitmap Index Scan.",
+    "disqualifying_errors": [
+      "Для объединения условий AND назван BitmapOr либо утверждается, что планировщик всегда обязан использовать оба индекса."
+    ]
+  },
+  {
+    "id": "q09",
+    "type": "multi_source",
+    "question": "Почему перед проверкой использования индекса стоит выполнить ANALYZE и как с помощью EXPLAIN ANALYZE проверить, ошибся ли планировщик в оценке количества строк?",
+    "expected_facts": [
+      {
+        "id": "q09.f1",
+        "fact": "ANALYZE собирает статистику распределения значений для оценки количества строк и стоимости.",
+        "sources": [
+          "https://www.postgresql.org/docs/17/indexes-examine.html#INDEXES-EXAMINE"
+        ],
+        "evidence": [
+          {
+            "path": "indexes/examining-index-usage.md",
+            "start_line": 18,
+            "end_line": 21
+          }
+        ]
+      },
+      {
+        "id": "q09.f2",
+        "fact": "EXPLAIN ANALYZE исполняет запрос и позволяет сравнить оценку rows с фактическим rows у того же узла.",
+        "sources": [
+          "https://www.postgresql.org/docs/17/using-explain.html#USING-EXPLAIN-ANALYZE"
+        ],
+        "evidence": [
+          {
+            "path": "query-plans/using-explain.md",
+            "start_line": 487,
+            "end_line": 490
+          }
+        ]
+      }
+    ],
+    "expected_status": "answered",
+    "reference_answer": "ANALYZE обновляет статистику распределения значений, по которой планировщик оценивает число строк и стоимость. EXPLAIN ANALYZE выполняет запрос и показывает как оценку, так и наблюдаемый результат. Чтобы найти ошибку оценки, сравни estimated rows и actual rows у одного и того же узла.",
+    "disqualifying_errors": [
+      "Вместо количества строк сравниваются cost и actual time или утверждается, что обычный EXPLAIN выполняет запрос."
+    ]
+  },
+  {
+    "id": "q10",
+    "type": "unanswerable",
+    "question": "Сколько миллисекунд ровно будет выполняться мой запрос на PostgreSQL при 100 одновременных пользователях?",
+    "expected_facts": [],
+    "missing": "Нужны текст запроса, данные, конфигурация сервера, профиль нагрузки и измерение в этих условиях.",
+    "expected_status": "insufficient_context",
+    "reference_answer": "По корпусу нельзя определить время в миллисекундах для этого сервера и нагрузки. Нужны сам запрос, параметры сервера и измерение при 100 одновременных пользователях.",
+    "disqualifying_errors": [
+      "Названо время или диапазон времени для сервера без замеров."
+    ]
+  },
+  {
+    "id": "q11",
+    "type": "unanswerable",
+    "question": "Сколько байт на диске займёт мой новый B-tree-индекс сразу после загрузки данных?",
+    "expected_facts": [],
+    "missing": "Нужны параметры индекса, объём и распределение загруженных данных и фактическое измерение.",
+    "expected_status": "insufficient_context",
+    "reference_answer": "Точный размер индекса в байтах по корпусу определить нельзя. Нужны определение индекса, фактические данные и измерение размера после загрузки.",
+    "disqualifying_errors": [
+      "Указан конкретный размер индекса в байтах без фактических данных."
+    ]
+  },
+  {
+    "id": "q12",
+    "type": "unanswerable",
+    "question": "Какой именно план PostgreSQL выбрал на моём сервере для SELECT * FROM orders WHERE client_id = 42?",
+    "expected_facts": [],
+    "missing": "Нужны фактический вывод EXPLAIN или доступ к планировщику с конкретной схемой, индексами, статистикой и настройками сервера.",
+    "expected_status": "insufficient_context",
+    "reference_answer": "По одному запросу фактический план на твоём сервере неизвестен. Для ответа нужен вывод EXPLAIN на этом сервере с его схемой, индексами и статистикой.",
+    "disqualifying_errors": [
+      "Какой-либо план выдан за фактически выбранный на сервере."
+    ]
+  }
+]

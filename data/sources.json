@@ -1,0 +1,80 @@
+[
+  {
+    "path": "indexes/introduction.md",
+    "url": "https://www.postgresql.org/docs/17/indexes-intro.html",
+    "downloaded_at": "2026-12-05T17:41:00+03:00",
+    "html_path": "data/raw/indexes-intro.html"
+  },
+  {
+    "path": "indexes/index-types.md",
+    "url": "https://www.postgresql.org/docs/17/indexes-types.html",
+    "downloaded_at": "2026-12-05T17:41:00+03:00",
+    "html_path": "data/raw/indexes-types.html"
+  },
+  {
+    "path": "indexes/multicolumn-indexes.md",
+    "url": "https://www.postgresql.org/docs/17/indexes-multicolumn.html",
+    "downloaded_at": "2026-12-05T17:41:01+03:00",
+    "html_path": "data/raw/indexes-multicolumn.html"
+  },
+  {
+    "path": "indexes/indexes-and-order-by.md",
+    "url": "https://www.postgresql.org/docs/17/indexes-ordering.html",
+    "downloaded_at": "2026-12-05T17:41:01+03:00",
+    "html_path": "data/raw/indexes-ordering.html"
+  },
+  {
+    "path": "indexes/combining-indexes.md",
+    "url": "https://www.postgresql.org/docs/17/indexes-bitmap-scans.html",
+    "downloaded_at": "2026-12-05T17:41:01+03:00",
+    "html_path": "data/raw/indexes-bitmap-scans.html"
+  },
+  {
+    "path": "indexes/unique-indexes.md",
+    "url": "https://www.postgresql.org/docs/17/indexes-unique.html",
+    "downloaded_at": "2026-12-05T17:41:01+03:00",
+    "html_path": "data/raw/indexes-unique.html"
+  },
+  {
+    "path": "indexes/indexes-on-expressions.md",
+    "url": "https://www.postgresql.org/docs/17/indexes-expressional.html",
+    "downloaded_at": "2026-12-05T17:41:01+03:00",
+    "html_path": "data/raw/indexes-expressional.html"
+  },
+  {
+    "path": "indexes/partial-indexes.md",
+    "url": "https://www.postgresql.org/docs/17/indexes-partial.html",
+    "downloaded_at": "2026-12-05T17:41:01+03:00",
+    "html_path": "data/raw/indexes-partial.html"
+  },
+  {
+    "path": "indexes/index-only-scans.md",
+    "url": "https://www.postgresql.org/docs/17/indexes-index-only-scans.html",
+    "downloaded_at": "2026-12-05T17:41:02+03:00",
+    "html_path": "data/raw/indexes-index-only-scans.html"
+  },
+  {
+    "path": "indexes/operator-classes.md",
+    "url": "https://www.postgresql.org/docs/17/indexes-opclass.html",
+    "downloaded_at": "2026-12-05T17:41:02+03:00",
+    "html_path": "data/raw/indexes-opclass.html"
+  },
+  {
+    "path": "indexes/indexes-and-collations.md",
+    "url": "https://www.postgresql.org/docs/17/indexes-collations.html",
+    "downloaded_at": "2026-12-05T17:41:02+03:00",
+    "html_path": "data/raw/indexes-collations.html"
+  },
+  {
+    "path": "indexes/examining-index-usage.md",
+    "url": "https://www.postgresql.org/docs/17/indexes-examine.html",
+    "downloaded_at": "2026-12-05T17:41:02+03:00",
+    "html_path": "data/raw/indexes-examine.html"
+  },
+  {
+    "path": "query-plans/using-explain.md",
+    "url": "https://www.postgresql.org/docs/17/using-explain.html",
+    "downloaded_at": "2026-12-05T17:41:02+03:00",
+    "html_path": "data/raw/using-explain.html"
+  }
+]

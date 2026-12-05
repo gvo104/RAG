@@ -11,7 +11,12 @@ def main(argv: list[str] | None = None) -> int:
     )
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("fetch", help="Загрузить HTML и собрать Markdown-корпус")
-    commands.add_parser("index", help="Построить индексы и сравнить разбиения")
+    index_command = commands.add_parser("index", help="Построить индексы и сравнить разбиения")
+    index_command.add_argument(
+        "--strategy",
+        choices=config.CHUNK_STRATEGIES,
+        help="Использовать указанное разбиение вместо автоматического выбора по пробным вопросам",
+    )
     ask = commands.add_parser("ask", help="Ответить на один вопрос")
     ask.add_argument("question")
     evaluate_command = commands.add_parser("evaluate", help="Прогнать контрольные вопросы")
@@ -33,7 +38,7 @@ def main(argv: list[str] | None = None) -> int:
             from .index import build_indexes
 
             print("Построение индексов и проверка поиска на пробных вопросах…", flush=True)
-            comparison = build_indexes()
+            comparison = build_indexes(args.strategy)
             for name, stats in comparison["strategies"].items():
                 print(
                     f'{name}: {stats["facts_found"]}/{stats["facts_total"]} '

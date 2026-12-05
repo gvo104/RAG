@@ -13,6 +13,7 @@ ENV_FILE = ROOT / ".env"
 
 ENCODER_NAME = "intfloat/multilingual-e5-small"
 ENCODER_REVISION = "614241f622f53c4eeff9890bdc4f31cfecc418b3"
+CHUNK_STRATEGIES = ("fixed", "structured", "paragraph")
 CHUNK_TOKENS = 320
 OVERLAP_TOKENS = 40
 TOP_K = 5

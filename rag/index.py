@@ -12,7 +12,6 @@ from . import config
 from .corpus import read_json, write_json, write_json_atomic
 
 ANCHOR = re.compile(r'<a id="([^"]+)"></a>')
-STRATEGIES = ("fixed", "structured")
 
 
 @dataclass(frozen=True)
@@ -108,11 +107,32 @@ def chunk_ranges(lines, start, end, token_count, *, boundaries=(), overlap=0):
         start = next_start
 
 
+def paragraph_ranges(lines: list[str], section: Section, token_count):
+    content_lines = (
+        number for number in range(section.start + 1, section.end) if lines[number].strip()
+    )
+    next(content_lines, None)  # Keep the section heading with its first paragraph.
+    body_start = next(content_lines, section.end)
+    start = section.start
+    for boundary in [*block_ends(lines, body_start, section.end), section.end]:
+        end = boundary
+        while start < end and not lines[start].strip():
+            start += 1
+        while start < end and not lines[end - 1].strip():
+            end -= 1
+        yield from chunk_ranges(lines, start, end, token_count)
+        start = boundary
+
+
 def make_chunks(source: dict, lines: list[str], strategy: str, token_count) -> list[Chunk]:
     sections = sections_from_lines(lines)
     if strategy == "fixed":
         ranges = chunk_ranges(
             lines, 0, len(lines), token_count, overlap=config.OVERLAP_TOKENS
+        )
+    elif strategy == "paragraph":
+        ranges = (
+            bounds for section in sections for bounds in paragraph_ranges(lines, section, token_count)
         )
     else:
         ranges = (
@@ -267,7 +287,9 @@ def corpus_snapshot() -> tuple[list[tuple[dict, list[str]]], str]:
     return pages, checksum.hexdigest()
 
 
-def build_indexes() -> dict:
+def build_indexes(preferred_strategy: str | None = None) -> dict:
+    if preferred_strategy is not None and preferred_strategy not in config.CHUNK_STRATEGIES:
+        raise ValueError(f"Неизвестная стратегия разбиения: {preferred_strategy}.")
     pages, corpus_checksum = corpus_snapshot()
     probes = read_json(config.PROBES_FILE)
     encoder = load_encoder(local_files_only=False)
@@ -277,7 +299,7 @@ def build_indexes() -> dict:
 
     indexes = {}
     comparisons = {}
-    for strategy in STRATEGIES:
+    for strategy in config.CHUNK_STRATEGIES:
         chunks = [
             chunk
             for source, lines in pages
@@ -293,8 +315,8 @@ def build_indexes() -> dict:
         indexes[strategy] = index
         comparisons[strategy] = {"chunks": len(chunks), **compare_retrieval(index, probes)}
 
-    selected = max(
-        STRATEGIES,
+    selected = preferred_strategy or max(
+        config.CHUNK_STRATEGIES,
         key=lambda strategy: (comparisons[strategy]["facts_found"], strategy == "structured"),
     )
     comparison = {"k": config.TOP_K, "selected": selected, "strategies": comparisons}

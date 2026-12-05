@@ -6,8 +6,9 @@ from unittest.mock import Mock
 
 from langchain_core.language_models import FakeListChatModel
 
+from rag import config
 from rag.evaluate import evaluate
-from rag.index import Chunk, Hit
+from rag.index import Chunk, Hit, make_chunks
 from rag.pipeline import build_answer_chain, build_context, run_question
 
 
@@ -32,6 +33,26 @@ def fake_chain(*responses):
 
 
 class BaselineTests(unittest.TestCase):
+    def test_paragraph_chunks_preserve_code_and_source_lines(self):
+        lines = [
+            '<a id="ROOT"></a>', "", "## Root", "",
+            "First paragraph.", "Continuation.", "", "Second paragraph.", "",
+            "```sql", "SELECT 1;", "", "SELECT 2;", "```", "",
+            '<a id="INNER"></a>', "", "### Inner", "", "Inner paragraph.",
+        ]
+        url = "https://www.postgresql.org/docs/17/using-explain.html"
+        source = {"path": "query-plans/using-explain.md", "url": url}
+        chunks = make_chunks(source, lines, "paragraph", lambda text: len(text.split()))
+        self.assertEqual(
+            [(chunk.start_line, chunk.end_line) for chunk in chunks],
+            [(1, 6), (8, 8), (10, 14), (16, 20)],
+        )
+        self.assertEqual(
+            [chunk.text for chunk in chunks],
+            ["\n".join(lines[chunk.start_line - 1:chunk.end_line]) for chunk in chunks],
+        )
+        self.assertEqual([chunk.url for chunk in chunks], [f"{url}#ROOT"] * 3 + [f"{url}#INNER"])
+
     def test_one_search_one_generation_and_local_citation(self):
         chain = Mock(wraps=fake_chain(
             '{"answer":"По умолчанию используется B-tree.","status":"answered","source_ids":["c1"]}'

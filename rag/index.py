@@ -345,6 +345,11 @@ def build_indexes(preferred_strategy: str | None = None) -> dict:
 
 
 def load_selected_index() -> VectorIndex:
+    index, _ = load_selected_index_with_directory()
+    return index
+
+
+def load_selected_index_with_directory() -> tuple[VectorIndex, Path]:
     manifest = read_json(config.INDEX_DIR / "current.json")
     _, corpus_checksum = corpus_snapshot()
     if manifest["corpus_checksum"] != corpus_checksum:
@@ -356,4 +361,4 @@ def load_selected_index() -> VectorIndex:
     directory = config.INDEX_DIR / manifest["build"] / manifest["selected"]
     chunks = [Chunk(**row) for row in read_json(directory / "chunks.json")]
     vectors = np.load(directory / "vectors.npy", allow_pickle=False)
-    return VectorIndex(chunks, vectors, load_encoder(local_files_only=True))
+    return VectorIndex(chunks, vectors, load_encoder(local_files_only=True)), directory

@@ -1,7 +1,7 @@
 import os
 from dataclasses import dataclass, field
 from time import perf_counter
-from typing import Literal
+from typing import Any, Literal
 from urllib.parse import urlparse
 
 from dotenv import load_dotenv
@@ -53,6 +53,9 @@ class QuestionResult:
     raw_response: str | None = None
     llm_calls: int = 0
     elapsed_seconds: float = 0
+    tool_calls: dict[str, int] = field(default_factory=dict)
+    steps: list[dict[str, Any]] = field(default_factory=list)
+    stop_reason: str | None = None
 
 
 def create_chat_model() -> ChatOpenAI:
@@ -109,11 +112,15 @@ def build_context(hits: list[Hit], budget: int) -> tuple[str, dict[str, Chunk]]:
     return "\n\n".join(blocks), sources
 
 
-def parse_answer(text: str, context_sources: dict[str, Chunk]) -> tuple[Answer, list[Chunk]]:
+def json_payload(text: str) -> str:
     payload = text.strip()
     if payload.startswith(("```json\n", "```\n")) and payload.endswith("\n```"):
         payload = payload.split("\n", 1)[1].removesuffix("\n```")
-    answer = Answer.model_validate_json(payload)
+    return payload
+
+
+def parse_answer(text: str, context_sources: dict[str, Chunk]) -> tuple[Answer, list[Chunk]]:
+    answer = Answer.model_validate_json(json_payload(text))
     unknown_ids = set(answer.source_ids) - context_sources.keys()
     if unknown_ids:
         raise ValueError(f"В контексте отсутствуют ID: {', '.join(sorted(unknown_ids))}.")
@@ -125,7 +132,15 @@ def run_question(
     question: str, search_docs, chain, *, budget: int = config.CONTEXT_CHARS
 ) -> QuestionResult:
     start = perf_counter()
-    hits = search_docs(question)
+    result = finish_answer(question, search_docs(question), chain, budget=budget)
+    result.tool_calls = {"search_docs": 1}
+    result.elapsed_seconds = perf_counter() - start
+    return result
+
+
+def finish_answer(
+    question: str, hits: list[Hit], chain, *, budget: int = config.CONTEXT_CHARS
+) -> QuestionResult:
     context, context_sources = build_context(hits, budget)
     result = QuestionResult(
         retrieved_ids=[hit.chunk.id for hit in hits],
@@ -159,5 +174,4 @@ def run_question(
                 else:
                     result.detail = str(error)
                 result.raw_response = raw_response
-    result.elapsed_seconds = perf_counter() - start
     return result

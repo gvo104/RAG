@@ -7,7 +7,7 @@ from . import config
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
-        prog="python -m rag", description="Базовый RAG по документации PostgreSQL 17"
+        prog="python -m rag", description="Базовый и агентский RAG по документации PostgreSQL 17"
     )
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("fetch", help="Загрузить HTML и собрать Markdown-корпус")
@@ -21,9 +21,9 @@ def main(argv: list[str] | None = None) -> int:
     ask.add_argument("question")
     evaluate_command = commands.add_parser("evaluate", help="Прогнать контрольные вопросы")
     evaluate_command.add_argument("--questions", type=Path, default=config.QUESTIONS_FILE)
-    evaluate_command.add_argument(
-        "--output", type=Path, default=config.REPORT_DIR / "baseline.jsonl"
-    )
+    evaluate_command.add_argument("--output", type=Path)
+    for command in (ask, evaluate_command):
+        command.add_argument("--mode", choices=("baseline", "agent"), default="baseline")
     args = parser.parse_args(argv)
     if args.command == "ask" and not args.question.strip():
         parser.error("Вопрос не может быть пустым.")
@@ -47,19 +47,43 @@ def main(argv: list[str] | None = None) -> int:
             print(f'Выбранное разбиение: {comparison["selected"]}.')
             return 0
 
-        from .index import load_selected_index
+        from .index import load_selected_index, load_selected_index_with_directory
         from .pipeline import build_answer_chain, create_chat_model, run_question
 
-        chain = build_answer_chain(create_chat_model())
-        index = load_selected_index()
+        model = create_chat_model()
+        chain = build_answer_chain(model)
+        agent_runner = None
+        if args.mode == "agent":
+            from .agent import AgentRunner, build_planner_chain
+
+            index, index_dir = load_selected_index_with_directory()
+            agent = AgentRunner(index, index_dir, build_planner_chain(model), chain)
+            agent_runner = agent.run_question
+        else:
+            index = load_selected_index()
+
         if args.command == "evaluate":
             from .evaluate import evaluate
 
-            total, errors = evaluate(args.questions, args.output, index.search_docs, chain)
-            print(f"Результаты: {args.output}. Вопросов: {total}. Ошибок: {errors}.")
+            output = args.output or config.REPORT_DIR / f"{args.mode}.jsonl"
+            total, errors = evaluate(
+                args.questions, output, index.search_docs, chain, agent_runner=agent_runner
+            )
+            print(f"Результаты: {output}. Вопросов: {total}. Ошибок: {errors}.")
             return int(errors > 0)
 
-        result = run_question(args.question, index.search_docs, chain)
+        if agent_runner is None:
+            result = run_question(args.question, index.search_docs, chain)
+        else:
+            result = agent_runner(args.question)
+            print("Маршрут агента")
+            for step in result.steps:
+                name = step["tool"] or step["action"]
+                observation = step["result"]
+                status = observation["status"] if observation else "finish"
+                goal = step["goal"] or ""
+                print(f'- {step["step"]}. {name} [{status}] {goal}'.rstrip())
+            print(f"Остановка: {result.stop_reason}.\n")
         if result.answer is None:
             print(f"Ошибка ({result.error}): {result.detail}", file=sys.stderr)
             return 1

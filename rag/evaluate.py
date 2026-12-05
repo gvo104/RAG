@@ -5,7 +5,9 @@ from .corpus import read_json
 from .pipeline import run_question
 
 
-def evaluate(questions_path: Path, output: Path, search_docs, answer_chain) -> tuple[int, int]:
+def evaluate(
+    questions_path: Path, output: Path, search_docs, answer_chain, *, agent_runner=None
+) -> tuple[int, int]:
     questions = read_json(questions_path)
     if not questions:
         raise ValueError("Файл контрольных вопросов пуст.")
@@ -13,11 +15,16 @@ def evaluate(questions_path: Path, output: Path, search_docs, answer_chain) -> t
     errors = 0
     with output.open("w", encoding="utf-8") as journal:
         for item in questions:
-            result = run_question(item["question"], search_docs, answer_chain)
+            question = item["question"]
+            if agent_runner is None:
+                result = run_question(question, search_docs, answer_chain)
+            else:
+                result = agent_runner(question)
             row = {
                 "id": item["id"],
                 "type": item["type"],
-                "question": item["question"],
+                "question": question,
+                "mode": "baseline" if agent_runner is None else "agent",
                 "retrieved_ids": result.retrieved_ids,
                 "context_ids": result.context_ids,
                 "context_chars": result.context_chars,
@@ -37,9 +44,12 @@ def evaluate(questions_path: Path, output: Path, search_docs, answer_chain) -> t
                 "detail": result.detail,
                 "raw_response": result.raw_response,
                 "elapsed_seconds": round(result.elapsed_seconds, 6),
-                "vector_search_calls": 1,
+                "vector_search_calls": result.tool_calls.get("search_docs", 0),
+                "tool_calls": result.tool_calls,
                 "llm_calls": result.llm_calls,
             }
+            if agent_runner is not None:
+                row.update(steps=result.steps, stop_reason=result.stop_reason)
             journal.write(json.dumps(row, ensure_ascii=False) + "\n")
             journal.flush()
             errors += result.error is not None

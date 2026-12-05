@@ -1,0 +1,12 @@
+[
+  {
+    "id": "demo_grep",
+    "type": "demo",
+    "question": "В разделе о планах PostgreSQL 17 найди буквальное упоминание BitmapAnd. Начни с инструмента grep_corpus по шаблону BitmapAnd в каталоге query-plans. Укажи файл и строки найденного примера и назови дочерние узлы."
+  },
+  {
+    "id": "demo_navigation",
+    "type": "demo",
+    "question": "Найди пример Incremental Sort для ORDER BY с LIMIT. Сначала вызови list_dir для каталога query-plans, затем прочитай найденный Markdown-файл через read_file. Покажи, что в этом примере уже отсортировано, и сошлись на раздел документации."
+  }
+]

@@ -2,7 +2,7 @@ import json
 import subprocess
 from collections.abc import Iterable
 from pathlib import Path, PurePosixPath
-from typing import Literal, TypedDict
+from typing import Literal, NotRequired, TypedDict
 
 from . import config
 from .corpus import read_json
@@ -32,6 +32,7 @@ class ToolResult(TypedDict):
     chunk_ids: list[str]
     truncated: bool
     error: str | None
+    error_code: NotRequired[str]
 
 
 def _result(
@@ -40,18 +41,22 @@ def _result(
     chunk_ids: Iterable[str] = (),
     truncated: bool = False,
     error: str | None = None,
+    error_code: str | None = None,
 ) -> ToolResult:
     ids = list(dict.fromkeys(chunk_ids))
     status: Literal["ok", "empty", "error"] = "ok" if items else "empty"
     if error is not None:
         status = "error"
-    return {
+    result: ToolResult = {
         "status": status,
         "items": items or [],
         "chunk_ids": ids[:MAX_CHUNKS],
         "truncated": truncated or len(ids) > MAX_CHUNKS,
         "error": error,
     }
+    if error_code is not None:
+        result["error_code"] = error_code
+    return result
 
 
 class CorpusTools:
@@ -177,7 +182,7 @@ class CorpusTools:
                 check=False,
             )
         except subprocess.TimeoutExpired:
-            return _result(error=f"Поиск не завершился за {GREP_TIMEOUT_SECONDS} с.")
+            return _result(error=f"Поиск не завершился за {GREP_TIMEOUT_SECONDS} с.", error_code="timeout")
         except (OSError, UnicodeError) as error:
             return _result(error=f"Не удалось выполнить поиск через rg: {error}.")
         if completed.returncode == 1:

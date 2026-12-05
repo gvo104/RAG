@@ -151,15 +151,16 @@ class AgentRunner:
             "arguments": {},
             "result": None,
         }
+        inputs = {"question": question, "history": json.dumps(history, ensure_ascii=False)}
+        started = perf_counter()
         try:
-            raw = self._planner.invoke({
-                "question": question,
-                "history": json.dumps(history, ensure_ascii=False),
-            })
+            raw = self._planner.invoke(inputs)
         except (OpenAIError, ValueError) as error:
+            step["llm_elapsed_seconds"] = round(perf_counter() - started, 6)
             step["result"] = error_observation(type(error).__name__)
             return step
 
+        step["llm_elapsed_seconds"] = round(perf_counter() - started, 6)
         step["action"] = "invalid"
         try:
             action = AgentAction.model_validate_json(json_payload(raw))
@@ -177,10 +178,12 @@ class AgentRunner:
 
         tool_calls[action.tool] += 1
         step.update(action="tool", arguments=arguments)
+        tool_start = perf_counter()
         try:
             step["result"] = tool(**arguments)
-        except (OSError, ValueError) as error:
+        except (OSError, RuntimeError, ValueError) as error:
             step["result"] = error_observation(str(error))
+        step["tool_elapsed_seconds"] = round(perf_counter() - tool_start, 6)
         return step
 
     def run_question(self, question: str) -> QuestionResult:
@@ -211,6 +214,22 @@ class AgentRunner:
             result.error = "llm_error"
             result.detail = steps[-1]["result"]["error"]
         result.llm_calls += len(steps)
+        planner_events = []
+        for step in steps:
+            action = step["action"]
+            status, error_type = "ok", None
+            if action == "planner_error":
+                status, error_type = "llm_error", step["result"]["error"]
+            elif action == "invalid":
+                status, error_type = "validation_error", "invalid_action"
+            planner_events.append({
+                "phase": "plan",
+                "step": step["step"],
+                "elapsed_seconds": step["llm_elapsed_seconds"],
+                "status": status,
+                "error_type": error_type,
+            })
+        result.llm_events = planner_events + result.llm_events
         result.tool_calls = tool_calls
         result.steps = steps
         result.stop_reason = stop_reason

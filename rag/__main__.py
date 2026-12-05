@@ -24,11 +24,27 @@ def main(argv: list[str] | None = None) -> int:
     evaluate_command.add_argument("--output", type=Path)
     for command in (ask, evaluate_command):
         command.add_argument("--mode", choices=("baseline", "agent"), default="baseline")
+    compare = commands.add_parser("compare", help="Сравнить оба режима на общем наборе вопросов")
+    compare_options = compare.add_mutually_exclusive_group()
+    compare_options.add_argument("--output-dir", type=Path, help="Сохранить новый прогон в этом каталоге")
+    compare_options.add_argument("--summarize", type=Path, help="Пересчитать сводку из сохранённых журналов")
     args = parser.parse_args(argv)
     if args.command == "ask" and not args.question.strip():
         parser.error("Вопрос не может быть пустым.")
 
     try:
+        if args.command == "compare":
+            if args.summarize is not None:
+                from .experiment_metrics import summarize_run
+
+                summarize_run(args.summarize)
+                print(f"Сводка пересчитана: {args.summarize / 'metrics.json'}.")
+                return 0
+
+            from .experiment import run_experiment
+
+            return run_experiment(args.output_dir)
+
         if args.command == "fetch":
             from .corpus import fetch_corpus
 
@@ -95,7 +111,10 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"  {chunk.url}")
         return 0
     except FileNotFoundError as error:
-        print(f"Ошибка: {error}. Проверьте файлы корпуса и выполните fetch и index.", file=sys.stderr)
+        if args.command == "compare" and args.summarize is not None:
+            print(f"Ошибка чтения сохранённого прогона: {error}.", file=sys.stderr)
+        else:
+            print(f"Ошибка: {error}. Проверьте файлы корпуса и выполните fetch и index.", file=sys.stderr)
         return 1
     except (OSError, ValueError) as error:
         print(f"Ошибка: {error}", file=sys.stderr)

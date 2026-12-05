@@ -56,6 +56,7 @@ class QuestionResult:
     tool_calls: dict[str, int] = field(default_factory=dict)
     steps: list[dict[str, Any]] = field(default_factory=list)
     stop_reason: str | None = None
+    llm_events: list[dict[str, Any]] = field(default_factory=list)
 
 
 def create_chat_model() -> ChatOpenAI:
@@ -132,7 +133,12 @@ def run_question(
     question: str, search_docs, chain, *, budget: int = config.CONTEXT_CHARS
 ) -> QuestionResult:
     start = perf_counter()
-    result = finish_answer(question, search_docs(question), chain, budget=budget)
+    try:
+        hits = search_docs(question)
+    except (OSError, RuntimeError, ValueError) as error:
+        result = QuestionResult([], [], 0, error="search_error", detail=type(error).__name__)
+    else:
+        result = finish_answer(question, hits, chain, budget=budget)
     result.tool_calls = {"search_docs": 1}
     result.elapsed_seconds = perf_counter() - start
     return result
@@ -156,22 +162,33 @@ def finish_answer(
         result.answer = Answer(answer=explanation, source_ids=[], status="insufficient_context")
     else:
         result.llm_calls = 1
+        started = perf_counter()
+        error_type = None
         try:
             raw_response = chain.invoke({"question": question, "context": context})
         except (OpenAIError, ValueError) as error:
+            elapsed = perf_counter() - started
             result.error = "llm_error"
-            result.detail = type(error).__name__
+            error_type = result.detail = type(error).__name__
         else:
+            elapsed = perf_counter() - started
             try:
                 result.answer, result.sources = parse_answer(raw_response, context_sources)
                 result.validation = "valid"
             except ValueError as error:
                 result.validation = "failed"
                 result.error = "validation_error"
+                error_type = type(error).__name__
                 if isinstance(error, ValidationError):
                     problems = error.errors(include_input=False, include_url=False)
                     result.detail = "; ".join(problem["msg"] for problem in problems)
                 else:
                     result.detail = str(error)
                 result.raw_response = raw_response
+        result.llm_events.append({
+            "phase": "answer",
+            "elapsed_seconds": round(elapsed, 6),
+            "status": result.error or "ok",
+            "error_type": error_type,
+        })
     return result

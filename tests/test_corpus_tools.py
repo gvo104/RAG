@@ -137,5 +137,6 @@ class CorpusToolsTests(unittest.TestCase):
         with patch("rag.tools.subprocess.run", side_effect=timeout):
             result = self.tools.grep_corpus("EXPLAIN")
         self.assertEqual(result["status"], "error")
+        self.assertEqual(result["error_code"], "timeout")
         self.assertIn("2 с", result["error"])
         self.assertEqual(result["chunk_ids"], [])

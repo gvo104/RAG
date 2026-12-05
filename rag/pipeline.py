@@ -56,6 +56,9 @@ class QuestionResult:
 
 
 def create_chat_model() -> ChatOpenAI:
+    effort = config.LLM_REASONING_EFFORT
+    if effort not in ("none", "low", "medium", "high"):
+        raise ValueError("LLM_REASONING_EFFORT должен быть none, low, medium или high.")
     load_dotenv(config.ENV_FILE, override=False)
     base_url = os.getenv("OPENAI_BASE_URL", "").strip()
     api_key = os.getenv("OPENAI_API_KEY", "").strip()
@@ -72,8 +75,8 @@ def create_chat_model() -> ChatOpenAI:
         max_tokens=config.LLM_MAX_TOKENS,
         timeout=config.LLM_TIMEOUT_SECONDS,
         max_retries=0,
-        reasoning_effort="none",
-        extra_body={"chat_template_kwargs": {"enable_thinking": False}},
+        reasoning_effort=effort,
+        extra_body={"chat_template_kwargs": {"enable_thinking": effort != "none"}},
     )
 
 

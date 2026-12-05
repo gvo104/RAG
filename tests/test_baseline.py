@@ -1,15 +1,16 @@
 import json
+import os
 import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 from langchain_core.language_models import FakeListChatModel
 
 from rag import config
 from rag.evaluate import evaluate
 from rag.index import Chunk, Hit, make_chunks
-from rag.pipeline import build_answer_chain, build_context, run_question
+from rag.pipeline import build_answer_chain, build_context, create_chat_model, run_question
 
 
 def hit(chunk_id: str, text: str = "B-tree is the default type.") -> Hit:
@@ -33,6 +34,18 @@ def fake_chain(*responses):
 
 
 class BaselineTests(unittest.TestCase):
+    def test_reasoning_effort_controls_thinking(self):
+        env = {"OPENAI_BASE_URL": "http://localhost:8000/v1", "OPENAI_API_KEY": "test-key"}
+        with patch.dict(os.environ, env), patch("rag.pipeline.load_dotenv"):
+            for effort in ("none", "low", "medium", "high"):
+                with self.subTest(effort=effort), patch.object(config, "LLM_REASONING_EFFORT", effort):
+                    model = create_chat_model()
+                    self.assertEqual(model.reasoning_effort, effort)
+                    self.assertEqual(
+                        model.extra_body["chat_template_kwargs"]["enable_thinking"],
+                        effort != "none",
+                    )
+
     def test_paragraph_chunks_preserve_code_and_source_lines(self):
         lines = [
             '<a id="ROOT"></a>', "", "## Root", "",

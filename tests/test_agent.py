@@ -136,6 +136,46 @@ class AgentTests(unittest.TestCase):
         self.assertEqual(result.llm_calls, 5)
         final.invoke.assert_not_called()
 
+    def test_recovers_each_single_action_with_minor_json_formatting_errors(self):
+        long_goal = "Проверить источники по индексам. " * 20
+        search = tool_action("search_docs", long_goal, query="индексы") + "}"
+        finish = "```json\n" + FINISH + "\n```\nПоиск завершён."
+        runner, _, final = self.make_runner(search, finish)
+
+        result = runner.run_question("Вопрос")
+
+        self.assertEqual([step["action"] for step in result.steps], ["tool", "finish"])
+        self.assertEqual(len(result.steps[0]["goal"]), 240)
+        self.assertEqual(result.tool_calls["search_docs"], 1)
+        self.assertEqual(result.llm_calls, 3)
+        final.invoke.assert_called_once()
+
+    def test_rejects_multiple_actions_even_within_one_markdown_response(self):
+        search = tool_action("search_docs", "Найти источник", query="индексы")
+        ambiguous = "```json\n" + search + "\n```\n" + FINISH
+        runner, _, final = self.make_runner(ambiguous, FINISH)
+
+        result = runner.run_question("Вопрос")
+
+        self.assertEqual([step["action"] for step in result.steps], ["invalid", "finish"])
+        self.assertEqual(result.tool_calls["search_docs"], 0)
+        self.assertEqual(result.answer.status, "insufficient_context")
+        final.invoke.assert_not_called()
+
+    def test_uses_missing_information_on_finish_without_evidence(self):
+        missing = "Нужен фактический вывод EXPLAIN с сервера пользователя."
+        finish = json.dumps({"action": "finish", "missing_information": missing}, ensure_ascii=False)
+        runner, _, final = self.make_runner(finish)
+
+        result = runner.run_question("Какой план выбран на моём сервере?")
+
+        self.assertEqual(result.answer.status, "insufficient_context")
+        self.assertIn(missing, result.answer.answer)
+        self.assertEqual(result.answer.source_ids, [])
+        self.assertEqual(result.steps[0]["missing_information"], missing)
+        self.assertEqual(result.llm_calls, 1)
+        final.invoke.assert_not_called()
+
     def test_failed_tool_is_counted_and_sent_back_to_planner(self):
         runner, planner, final = self.make_runner(
             tool_action("grep_corpus", "Проверить regex", pattern="(", regex=True),
